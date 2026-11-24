@@ -1,0 +1,42 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class EnemySpawner : MonoBehaviour
+{
+    [Header("Spawn Ayarları")]
+    public GameObject enemyPrefab;      // Düşman Prefab'ı
+    public int enemyCount = 3;          // Doğacak düşman sayısı
+    public Transform[] spawnPoints;     // Haritadaki olası doğma noktaları
+
+    void Start()
+    {
+        SpawnEnemies();
+    }
+
+    public void SpawnEnemies()
+    {
+        if (enemyPrefab == null || spawnPoints.Length == 0)
+        {
+            Debug.LogWarning("Enemy Prefab veya Spawn Points atanmamış!");
+            return;
+        }
+
+        // Aynı noktada üst üste doğmamaları için mevcut noktaları geçici bir listeye al
+        List<Transform> availablePoints = new List<Transform>(spawnPoints);
+
+        int countToSpawn = Mathf.Min(enemyCount, availablePoints.Count);
+
+        for (int i = 0; i < countToSpawn; i++)
+        {
+            // Kalan noktalar arasından rastgele bir indeks seç
+            int randomIndex = Random.Range(0, availablePoints.Count);
+            Transform selectedPoint = availablePoints[randomIndex];
+
+            // Düşmanı seçilen noktada oluştur
+            Instantiate(enemyPrefab, selectedPoint.position, Quaternion.identity);
+
+            // Kullanılan noktayı listeden çıkar ki diğer düşman aynı yere doğmasın
+            availablePoints.RemoveAt(randomIndex);
+        }
+    }
+}

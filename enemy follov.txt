@@ -1,0 +1,118 @@
+using UnityEngine;
+
+[RequireComponent(typeof(Rigidbody2D))]
+public class EnemyFollow : MonoBehaviour
+{
+    [Header("Takip Ayarları")]
+    public float moveSpeed = 3.5f;
+    public float stopDistance = 0.1f;
+
+    [Header("Topa Basma / Sekme Ayarları")]
+    [Tooltip("SpriteRenderer'ın bulunduğu alt obje (Visual). Boş bırakılırsa bu obje kullanılır.")]
+    public Transform visualTransform;
+    public float bounceSpeed = 8f;
+    public float pressDepth = 0.12f;
+    public float squashAmount = 0.12f;
+
+    private Transform player;
+    private Rigidbody2D rb;
+    private SpriteRenderer spriteRenderer;
+
+    private Vector3 baseLocalPos;
+    private Vector3 baseLocalScale;
+    private float cycleTimer;
+    private bool warnedNoPlayer;
+
+    void Start()
+    {
+        rb = GetComponent<Rigidbody2D>();
+        rb.bodyType = RigidbodyType2D.Dynamic;
+        rb.simulated = true;
+        rb.freezeRotation = true;
+
+        Transform target = visualTransform != null ? visualTransform : transform;
+        spriteRenderer = target.GetComponent<SpriteRenderer>();
+
+        baseLocalPos = target.localPosition;
+        baseLocalScale = target.localScale;
+
+        FindPlayer();
+    }
+
+    void FindPlayer()
+    {
+        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+        if (playerObj != null)
+        {
+            player = playerObj.transform;
+        }
+        else if (!warnedNoPlayer)
+        {
+            warnedNoPlayer = true;
+            Debug.LogWarning("EnemyFollow: Sahnede 'Player' tag'ine sahip obje bulunamadı!");
+        }
+    }
+
+    void Update()
+    {
+        if (player == null)
+        {
+            FindPlayer();
+        }
+
+        HandleBallPressMotion();
+    }
+
+    void FixedUpdate()
+    {
+        if (player == null)
+        {
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            return;
+        }
+
+        float deltaX = player.position.x - transform.position.x;
+
+        if (Mathf.Abs(deltaX) > stopDistance)
+        {
+            float directionX = Mathf.Sign(deltaX);
+            rb.linearVelocity = new Vector2(directionX * moveSpeed, rb.linearVelocity.y);
+
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.flipX = directionX < 0;
+            }
+        }
+        else
+        {
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        }
+    }
+
+    void HandleBallPressMotion()
+    {
+        Transform target = visualTransform != null ? visualTransform : transform;
+        bool isMoving = Mathf.Abs(rb.linearVelocity.x) > 0.05f;
+
+        if (isMoving)
+        {
+            cycleTimer += Time.deltaTime * bounceSpeed;
+
+            float wave = Mathf.Abs(Mathf.Sin(cycleTimer));
+            float yOffset = -wave * pressDepth;
+
+            float scaleX = baseLocalScale.x * (1f + wave * squashAmount);
+            float scaleY = baseLocalScale.y * (1f - wave * squashAmount * 0.8f);
+
+            target.localPosition = new Vector3(baseLocalPos.x, baseLocalPos.y + yOffset, baseLocalPos.z);
+            target.localScale = new Vector3(scaleX, scaleY, baseLocalScale.z);
+        }
+        else
+        {
+            cycleTimer = 0f;
+
+            target.localPosition = Vector3.Lerp(target.localPosition, baseLocalPos, Time.deltaTime * 12f);
+            target.localScale = Vector3.Lerp(target.localScale, baseLocalScale, Time.deltaTime * 12f);
+        }
+    }
+}
