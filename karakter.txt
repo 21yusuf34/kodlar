@@ -1,8 +1,10 @@
+using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(SpriteRenderer))]
 [RequireComponent(typeof(Animator))]
+[RequireComponent(typeof(AudioSource))]
 public class PlayerController : MonoBehaviour
 {
     [Header("Hareket Ayarları")]
@@ -14,9 +16,28 @@ public class PlayerController : MonoBehaviour
     public float groundCheckRadius = 0.2f;
     public LayerMask groundLayer;
 
+    [Header("Can ve Hasar Ayarları")]
+    public int maxHealth = 5;
+    public float invulnerabilityDuration = 1f;
+    public float knockbackForceX = 6f;
+    public float knockbackForceY = 5f;
+    public float stompBounceForce = 10f;
+
+    [Header("Ses Efektleri")]
+    public AudioClip walkSound;
+    public AudioClip jumpSound;
+    public AudioClip takeDamageSound;
+    public AudioClip dealDamageSound;
+    public float stepInterval = 0.35f;
+
+    private int currentHealth;
+    private bool isInvulnerable;
+    private float stepTimer;
+
     private Rigidbody2D rb;
     private SpriteRenderer spriteRenderer;
     private Animator animator;
+    private AudioSource audioSource;
 
     private float moveInput;
     private bool isGrounded;
@@ -26,6 +47,9 @@ public class PlayerController : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         spriteRenderer = GetComponent<SpriteRenderer>();
         animator = GetComponent<Animator>();
+        audioSource = GetComponent<AudioSource>();
+
+        currentHealth = maxHealth;
     }
 
     void Update()
@@ -34,34 +58,39 @@ public class PlayerController : MonoBehaviour
         moveInput = Input.GetAxisRaw("Horizontal");
 
         // Yerde mi kontrolü
-        isGrounded = Physics2D.OverlapCircle(
-            groundCheck.position,
-            groundCheckRadius,
-            groundLayer
-        );
+        if (groundCheck != null)
+        {
+            isGrounded = Physics2D.OverlapCircle(
+                groundCheck.position,
+                groundCheckRadius,
+                groundLayer
+            );
+        }
 
-        // Zıplama girdisi
+        // Zıplama girdisi ve sesi
         if (Input.GetKeyDown(KeyCode.Space) && isGrounded)
         {
             rb.linearVelocity = new Vector2(
                 rb.linearVelocity.x,
                 jumpForce
             );
+            PlaySound(jumpSound);
         }
 
         // Karakterin yönünü çevirme (Sağ / Sol)
         if (moveInput > 0)
         {
-            spriteRenderer.flipX = false; // Sağa bak
+            spriteRenderer.flipX = false;
         }
         else if (moveInput < 0)
         {
-            spriteRenderer.flipX = true;  // Sola bak
+            spriteRenderer.flipX = true;
         }
 
-        // --- ÇÖZÜM KISMI ---
-        // moveInput 0'dan farklıysa (aşırı küçük kaymaları önlemek için Mathf.Abs kullanıyoruz) yürüyor kabul et.
         bool isMoving = Mathf.Abs(moveInput) > 0.01f;
+
+        // Yürüme sesi (sadece yerdeyken ve hareket ederken)
+        HandleWalkSound(isMoving);
 
         // Animator parametrelerini güncelleme
         animator.SetBool("isWalking", isMoving);
@@ -75,5 +104,91 @@ public class PlayerController : MonoBehaviour
             moveInput * moveSpeed,
             rb.linearVelocity.y
         );
+    }
+
+    private void HandleWalkSound(bool isMoving)
+    {
+        if (isGrounded && isMoving)
+        {
+            stepTimer -= Time.deltaTime;
+            if (stepTimer <= 0f)
+            {
+                PlaySound(walkSound);
+                stepTimer = stepInterval;
+            }
+        }
+        else
+        {
+            stepTimer = 0f;
+        }
+    }
+
+    /// <summary>
+    /// Düşmanın üstüne zıplandığında düşmanı öldürür ve oyuncuyu yukarı sektirir.
+    /// </summary>
+    public void StompEnemy(EnemyFollow enemy)
+    {
+        if (enemy == null) return;
+
+        rb.linearVelocity = new Vector2(rb.linearVelocity.x, stompBounceForce);
+        PlaySound(dealDamageSound);
+        enemy.Die();
+    }
+
+    /// <summary>
+    /// Düşman dokunduğunda oyuncuya hasar verir.
+    /// </summary>
+    public void TakeDamage(int damage, Vector2 enemyPosition)
+    {
+        if (isInvulnerable || currentHealth <= 0) return;
+
+        currentHealth = Mathf.Max(0, currentHealth - damage);
+        PlaySound(takeDamageSound);
+
+        // Düşmanın ters yönüne hafif geri savrulma
+        float pushDir = transform.position.x >= enemyPosition.x ? 1f : -1f;
+        rb.linearVelocity = new Vector2(pushDir * knockbackForceX, knockbackForceY);
+
+        Debug.Log($"Oyuncu hasar aldı! Kalan can: {currentHealth}");
+
+        if (currentHealth <= 0)
+        {
+            Die();
+        }
+        else
+        {
+            StartCoroutine(InvulnerabilityRoutine());
+        }
+    }
+
+    private IEnumerator InvulnerabilityRoutine()
+    {
+        isInvulnerable = true;
+
+        float elapsed = 0f;
+        while (elapsed < invulnerabilityDuration)
+        {
+            spriteRenderer.enabled = !spriteRenderer.enabled;
+            yield return new WaitForSeconds(0.1f);
+            elapsed += 0.1f;
+        }
+
+        spriteRenderer.enabled = true;
+        isInvulnerable = false;
+    }
+
+    private void Die()
+    {
+        Debug.Log("Oyuncu öldü!");
+        // İstersen buraya sahne yeniden başlatma veya Game Over ekranı ekleyebilirsin
+        gameObject.SetActive(false);
+    }
+
+    public void PlaySound(AudioClip clip)
+    {
+        if (clip != null && audioSource != null)
+        {
+            audioSource.PlayOneShot(clip);
+        }
     }
 }
