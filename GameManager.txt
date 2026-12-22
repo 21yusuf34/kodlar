@@ -1,0 +1,111 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+using TMPro;
+
+public class GameManager : MonoBehaviour
+{
+    public static GameManager Instance { get; private set; }
+
+    [Header("UI Panelleri")]
+    public GameObject mainMenuPanel;
+    public GameObject hudPanel;
+    public GameObject gameOverPanel;
+
+    [Header("HUD Elemanları")]
+    public Slider healthSlider;
+    public TMP_Text scoreText;
+
+    [Header("Game Over Elemanları")]
+    public TMP_Text finalScoreText;
+
+    [Header("Oyun Ayarları")]
+    public int pointsPerEnemy = 10;
+
+    public bool IsPlaying { get; private set; }
+    private int score = 0;
+
+    void Awake()
+    {
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
+    }
+
+    void Start()
+    {
+        // Oyun menüde başlasın, zamanı durdur
+        IsPlaying = false;
+        Time.timeScale = 0f;
+
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+        if (hudPanel != null) hudPanel.SetActive(false);
+        if (gameOverPanel != null) gameOverPanel.SetActive(false);
+
+        UpdateScoreUI();
+    }
+
+    public void StartGame()
+    {
+        IsPlaying = true;
+        Time.timeScale = 1f;
+
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+        if (hudPanel != null) hudPanel.SetActive(true);
+        if (gameOverPanel != null) gameOverPanel.SetActive(false);
+    }
+
+    public void UpdateHealth(int currentHealth, int maxHealth)
+    {
+        if (healthSlider != null)
+        {
+            healthSlider.maxValue = maxHealth;
+            healthSlider.value = currentHealth;
+        }
+    }
+
+    public void AddScore(int amount)
+    {
+        score += amount;
+        UpdateScoreUI();
+    }
+
+    private void UpdateScoreUI()
+    {
+        if (scoreText != null)
+        {
+            scoreText.text = $"Skor: {score}";
+        }
+    }
+
+    public void GameOver()
+    {
+        IsPlaying = false;
+        Time.timeScale = 0f;
+
+        if (hudPanel != null) hudPanel.SetActive(false);
+        if (gameOverPanel != null) gameOverPanel.SetActive(true);
+
+        if (finalScoreText != null)
+        {
+            finalScoreText.text = $"Toplam Skor: {score}";
+        }
+    }
+
+    public void RestartGame()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    public void QuitGame()
+    {
+        Application.Quit();
+        Debug.Log("Oyundan çıkıldı.");
+    }
+}

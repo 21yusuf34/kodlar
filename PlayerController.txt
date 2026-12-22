@@ -50,10 +50,18 @@ public class PlayerController : MonoBehaviour
         audioSource = GetComponent<AudioSource>();
 
         currentHealth = maxHealth;
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.UpdateHealth(currentHealth, maxHealth);
+        }
     }
 
     void Update()
     {
+        // Menüde veya Game Over ekranındayken girdileri yoksay
+        if (GameManager.Instance != null && !GameManager.Instance.IsPlaying) return;
+
         // Yatay hareket girdisi (-1, 0, 1)
         moveInput = Input.GetAxisRaw("Horizontal");
 
@@ -99,6 +107,8 @@ public class PlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (GameManager.Instance != null && !GameManager.Instance.IsPlaying) return;
+
         // Karakterin yatay hareketi
         rb.linearVelocity = new Vector2(
             moveInput * moveSpeed,
@@ -124,7 +134,7 @@ public class PlayerController : MonoBehaviour
     }
 
     /// <summary>
-    /// Düşmanın üstüne zıplandığında düşmanı öldürür ve oyuncuyu yukarı sektirir.
+    /// Düşmanın üstüne zıplandığında düşmanı öldürür, oyuncuyu yukarı sektirir ve skor ekler.
     /// </summary>
     public void StompEnemy(EnemyFollow enemy)
     {
@@ -133,10 +143,15 @@ public class PlayerController : MonoBehaviour
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, stompBounceForce);
         PlaySound(dealDamageSound);
         enemy.Die();
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.AddScore(GameManager.Instance.pointsPerEnemy);
+        }
     }
 
     /// <summary>
-    /// Düşman dokunduğunda oyuncuya hasar verir.
+    /// Düşman dokunduğunda oyuncuya hasar verir ve can barını günceller.
     /// </summary>
     public void TakeDamage(int damage, Vector2 enemyPosition)
     {
@@ -144,6 +159,11 @@ public class PlayerController : MonoBehaviour
 
         currentHealth = Mathf.Max(0, currentHealth - damage);
         PlaySound(takeDamageSound);
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.UpdateHealth(currentHealth, maxHealth);
+        }
 
         // Düşmanın ters yönüne hafif geri savrulma
         float pushDir = transform.position.x >= enemyPosition.x ? 1f : -1f;
@@ -180,7 +200,12 @@ public class PlayerController : MonoBehaviour
     private void Die()
     {
         Debug.Log("Oyuncu öldü!");
-        // İstersen buraya sahne yeniden başlatma veya Game Over ekranı ekleyebilirsin
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.GameOver();
+        }
+
         gameObject.SetActive(false);
     }
 
